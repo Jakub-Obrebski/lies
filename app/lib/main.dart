@@ -109,9 +109,84 @@ class RoomsPage extends StatelessWidget {
       builder: (_, __) => ListView(
         children: [
           for (final room in client.rooms)
-            ListTile(title: Text(room.getLocalizedDisplayname())),
+            ListTile(
+              title: Text(room.getLocalizedDisplayname()),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => RoomPage(room: room)),
+              ),
+            ),
         ],
       ),
     ),
   );
+}
+
+class RoomPage extends StatefulWidget {
+  final Room room;
+  const RoomPage({super.key, required this.room});
+  @override
+  State<RoomPage> createState() => _RoomPageState();
+}
+
+class _RoomPageState extends State<RoomPage> {
+  final _msg = TextEditingController();
+  Timeline? _timeline;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.room
+        .getTimeline(onUpdate: () => setState(() {}))
+        .then((t) => setState(() => _timeline = t));
+  }
+
+  Future<void> _send() async {
+    final text = _msg.text.trim();
+    if (text.isEmpty) return;
+    _msg.clear();
+    await widget.room.sendTextEvent(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final events =
+        _timeline?.events.where((e) => e.type == EventTypes.Message).toList() ??
+        [];
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.room.getLocalizedDisplayname())),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              reverse: true,
+              itemCount: events.length,
+              itemBuilder: (_, i) => ListTile(
+                title: Text(
+                  events[i].senderFromMemoryOrFallback.displayName ??
+                      events[i].senderId,
+                ),
+                subtitle: Text(events[i].body),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _msg,
+                    onSubmitted: (_) => _send(),
+                    decoration: const InputDecoration(hintText: 'napisz...'),
+                  ),
+                ),
+                IconButton(onPressed: _send, icon: const Icon(Icons.send)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
